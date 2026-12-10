@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roboțelul care a învățat regula greșită</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='6' y='9' width='20' height='16' rx='5' fill='%231f2a37'/><circle cx='12.5' cy='17' r='2.4' fill='%23f4b740'/><circle cx='19.5' cy='17' r='2.4' fill='%23f4b740'/><rect x='15' y='3' width='2' height='6' fill='%231f2a37'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg class="bot" viewBox="0 0 40 40" aria-hidden="true">
+        <rect x="19" y="3" width="2" height="7" rx="1"/><circle cx="20" cy="3.5" r="2.5" class="eye"/>
+        <rect x="6" y="10" width="28" height="22" rx="8"/>
+        <circle cx="15" cy="20" r="3.2" class="eye"/><circle cx="25" cy="20" r="3.2" class="eye"/>
+        <rect x="15" y="26" width="10" height="2" rx="1" class="eye"/>
+      </svg>
+      <div>
+        <h1>Roboțelul care a învățat regula greșită</h1>
+        <p class="question">Cum dovedești ce indiciu folosește roboțelul?</p>
+      </div>
+    </div>
+    <ol class="steps">
+      <li><b>1</b> Scrie două teste care diferă printr-un singur atribut.</li>
+      <li><b>2</b> Notează ce crezi că va prezice. Rulează și compară.</li>
+      <li><b>3</b> Bonus: adaugă un exemplu și reantrenează.</li>
+    </ol>
+  </header>
+
+  <main class="layout">
+    <section class="pane left">
+      <div class="pane-head">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="cod" role="tab">Codul tău</button>
+          <button class="tab" data-tab="model" role="tab">Cum lucrează modelul</button>
+        </div>
+        <label class="variant">
+          <span>Varianta</span>
+          <select id="variant"></select>
+        </label>
+      </div>
+
+      <div class="tab-body" id="tab-cod">
+        <p class="variant-title" id="variant-title"></p>
+        <div class="editor" id="editor">
+          <div class="gutter" id="gutter" aria-hidden="true"></div>
+          <div class="code-wrap">
+            <pre class="highlight" id="highlight" aria-hidden="true"></pre>
+            <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Codul Python"></textarea>
+          </div>
+        </div>
+        <div class="error" id="error" hidden></div>
+        <div class="actions">
+          <button class="run" id="run">Rulează <kbd>Ctrl ↵</kbd></button>
+          <button class="ghost" id="reset">Repornește varianta</button>
+        </div>
+        <details class="cheats">
+          <summary>Ce poți scrie</summary>
+          <dl>
+            <dt><code>test("capac", "rosu", "plastic", predictia_mea="metal")</code></dt>
+            <dd>Un obiect nou pentru test: nume, culoare, material real. Metalul conduce curentul, plasticul nu. Poți schimba asta cu <code>conduce=True</code> sau <code>conduce=False</code>.</dd>
+            <dt><code>exemplu("capac", "rosu", "plastic")</code></dt>
+            <dd>Un exemplu nou de antrenare. Roboțelul învață din nou cu el. Cel mult două.</dd>
+            <dt><code>ipoteza = "culoare"</code></dt>
+            <dd>Ce crezi că folosește roboțelul: <code>"culoare"</code> sau <code>"conductivitate"</code>.</dd>
+            <dt><code>ordine = ["conductivitate", "culoare"]</code></dt>
+            <dd>Ce indiciu câștigă la egalitate. Implicit, culoarea e prima.</dd>
+            <dt><code>arata_modele = True</code></dt>
+            <dd>Arată predicțiile modelelor antrenate doar pe culoare, doar pe conductivitate și pe ambele.</dd>
+          </dl>
+        </details>
+      </div>
+
+      <div class="tab-body" id="tab-model" hidden>
+        <div class="explain">
+          <h2>Regresia logistică, în patru pași</h2>
+          <ol>
+            <li>Transformăm obiectul în numere: <code>roșu = 1</code>, <code>albastru = 0</code>, <code>conduce = 1</code>, <code>nu conduce = 0</code>.</li>
+            <li>Calculăm un scor: <code>z = w · x + b</code>. Greutatea <code>w</code> spune cât contează indiciul.</li>
+            <li>Funcția sigmoid transformă scorul într-o probabilitate: <code>p = 1 / (1 + e<sup>−z</sup>)</code>. Peste 0,5 înseamnă metal.</li>
+            <li>La antrenare, modelul își ajustează greutățile de 500 de ori, ca să greșească tot mai puțin pe exemple.</li>
+          </ol>
+          <p>Roboțelul antrenează un model doar pe culoare și unul doar pe conductivitate. Îl păstrează pe cel care greșește mai puțin pe exemplele de antrenare. La egalitate, câștigă primul din <code>ordine</code>.</p>
+        </div>
+        <div class="model-files" id="model-files"></div>
+      </div>
+    </section>
+
+    <section class="pane right" id="results" aria-live="polite">
+      <div class="empty" id="empty">
+        <svg viewBox="0 0 120 80" aria-hidden="true"><rect x="38" y="18" width="44" height="36" rx="12" class="e-body"/><circle cx="52" cy="35" r="4.5" class="e-eye"/><circle cx="68" cy="35" r="4.5" class="e-eye"/><rect x="59" y="6" width="2" height="12"/><circle cx="60" cy="6" r="3.5" class="e-eye"/><path d="M50 46 q10 6 20 0" class="e-mouth"/></svg>
+        <p>Scrie testele în stânga și apasă <b>Rulează</b>.</p>
+        <p class="muted">Aici apar obiectele testate, predicția ta, predicția roboțelului și rezultatele înainte și după reantrenare.</p>
+      </div>
+      <div id="output" hidden></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
