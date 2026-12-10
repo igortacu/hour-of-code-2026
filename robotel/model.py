@@ -1,7 +1,7 @@
 """
 Modelul roboțelului: regresie logistică binară, în forma cea mai simplă.
 
-Algoritmul este cel din Sigmoid Machine Learning Handbook (cap. 6),
+Algoritmul este din SMLH (cap. 6),
 scris fără numpy, ca să se poată citi rând cu rând.
 
     1. Calculăm un scor:      z = w1*x1 + w2*x2 + ... + b

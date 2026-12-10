@@ -31,6 +31,7 @@ def variante():
 
 
 class Handler(SimpleHTTPRequestHandler):
+    timeout = 10  # o conexiune blocată nu ține serverul ocupat la nesfârșit
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(STATIC), **kwargs)
 
@@ -54,8 +55,11 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/api/ruleaza":
             return self.send_error(404)
-        lungime = int(self.headers.get("Content-Length") or 0)
-        if lungime > 20_000:
+        try:
+            lungime = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            lungime = -1
+        if lungime < 0 or lungime > 20_000:
             return self.trimite_json({"ok": False, "eroare": {"rand": 1, "mesaj": "Codul este prea lung."}}, 413)
         try:
             cod = json.loads(self.rfile.read(lungime) or b"{}").get("cod", "")
