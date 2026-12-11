@@ -63,8 +63,23 @@ def cuvant(valoare, permise, ce, rand):
 def literal(nod, rand):
     try:
         return ast.literal_eval(nod)
-    except Exception:
+    except (SyntaxError, ValueError, TypeError, RecursionError, MemoryError):
         raise EroareElev(rand, "Aici pot fi doar valori simple: text între ghilimele, True/False sau o listă.")
+
+
+def nume_obiect(valoare, rand):
+    try:
+        nume = str(valoare).strip()
+    except (ValueError, RecursionError, MemoryError):
+        raise EroareElev(rand, "Scrie un nume simplu pentru obiect.")
+    caractere = []
+    for caracter in nume:
+        if unicodedata.category(caracter) not in ("Cc", "Cf", "Cs"):
+            caractere.append(caracter)
+    nume = "".join(caractere).strip()
+    if nume in ("", "...", "…"):
+        raise EroareElev(rand, 'Dă un nume obiectului, de exemplu "capac", "cheie" sau "lingură".')
+    return nume[:24]
 
 
 def obiect_din_apel(apel, rand, cu_predictie):
@@ -76,19 +91,20 @@ def obiect_din_apel(apel, rand, cu_predictie):
     valori = {pozitionale[i]: literal(a, rand) for i, a in enumerate(apel.args)}
 
     permise = set(pozitionale) | {"conduce"} | ({"predictia_mea"} if cu_predictie else set())
-    for kw in apel.keywords:
-        if kw.arg is None or kw.arg not in permise:
-            raise EroareElev(rand, f"{nume_functie}() nu cunoaște parametrul \"{kw.arg}\". Poți folosi: {', '.join(sorted(permise))}.")
-        valori[kw.arg] = literal(kw.value, rand)
+    for argument in apel.keywords:
+        parametru = argument.arg
+        if parametru not in permise:
+            raise EroareElev(rand, f"{nume_functie}() nu cunoaște parametrul \"{parametru}\". Poți folosi: {', '.join(sorted(permise))}.")
+        if parametru in valori:
+            raise EroareElev(rand, f'Parametrul "{parametru}" apare de două ori.')
+        valori[parametru] = literal(argument.value, rand)
 
     for camp in pozitionale:
         if camp not in valori:
             articulat = {"obiect": "obiectul", "culoare": "culoarea", "material": "materialul"}[camp]
             raise EroareElev(rand, f"Lipsește {articulat}. Ai pus virgulă între valori? Exemplu: {nume_functie}(\"capac\", \"rosu\", \"plastic\")")
 
-    nume = str(valori["obiect"]).strip()
-    if nume in ("", "...", "…"):
-        raise EroareElev(rand, 'Dă un nume obiectului, de exemplu "capac", "cheie" sau "lingură".')
+    nume = nume_obiect(valori["obiect"], rand)
     culoare = cuvant(valori["culoare"], CULORI, "culoarea", rand)
     material = cuvant(valori["material"], MATERIALE, "materialul", rand)
 
@@ -101,7 +117,7 @@ def obiect_din_apel(apel, rand, cu_predictie):
     if predictia is not None:
         predictia = cuvant(predictia, MATERIALE, "predicția", rand)
 
-    return (nume[:24], culoare, material, conduce), predictia
+    return (nume, culoare, material, conduce), predictia
 
 
 def citeste(cod):
@@ -110,8 +126,10 @@ def citeste(cod):
         raise EroareElev(1, "Codul este prea lung pentru acest experiment.")
     try:
         arbore = ast.parse(cod)
-    except SyntaxError as e:
-        raise EroareElev(e.lineno or 1, f"Python nu înțelege rândul acesta ({e.msg}). Verifică ghilimelele, virgulele și parantezele.")
+    except SyntaxError as exceptie:
+        raise EroareElev(exceptie.lineno or 1, f"Python nu înțelege rândul acesta ({exceptie.msg}). Verifică ghilimelele, virgulele și parantezele.")
+    except (RecursionError, MemoryError, ValueError):
+        raise EroareElev(1, "Python nu poate citi codul. Încearcă să-l simplifici.")
 
     config = {"teste": [], "exemple": [], "ordine": None, "ipoteza": None, "arata_modele": False}
 

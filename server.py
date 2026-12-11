@@ -10,6 +10,7 @@ Nu are nevoie de pachete externe. Elevii deschid în browser adresa afișată.
 import json
 import socket
 import sys
+import traceback
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -36,7 +37,8 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(STATIC), **kwargs)
 
     def trimite_json(self, date, cod=200):
-        corp = json.dumps(date, ensure_ascii=False).encode("utf-8")
+        # Un surogat din mesajul elevului trebuie transmis ca secvență JSON \u.
+        corp = json.dumps(date, ensure_ascii=False).encode("utf-8", errors="backslashreplace")
         self.send_response(cod)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
@@ -45,16 +47,30 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(corp)
 
     def do_GET(self):
-        if self.path == "/api/variante":
-            return self.trimite_json(variante())
-        if self.path == "/api/model":
-            fisiere = [{"nume": n, "cod": (RADACINA / n).read_text(encoding="utf-8")} for n in COD_MODEL]
-            return self.trimite_json(fisiere)
-        return super().do_GET()
+        if not self.path.startswith("/api/"):
+            return super().do_GET()
+        try:
+            if self.path == "/api/variante":
+                return self.trimite_json(variante())
+            if self.path == "/api/model":
+                fisiere = [{"nume": nume, "cod": (RADACINA / nume).read_text(encoding="utf-8")}
+                           for nume in COD_MODEL]
+                return self.trimite_json(fisiere)
+            return super().do_GET()
+        except Exception:
+            return self.trimite_eroare_interna()
 
     def do_POST(self):
-        if self.path != "/api/ruleaza":
+        if not self.path.startswith("/api/"):
             return self.send_error(404)
+        try:
+            if self.path != "/api/ruleaza":
+                return self.send_error(404)
+            return self.ruleaza_cererea()
+        except Exception:
+            return self.trimite_eroare_interna()
+
+    def ruleaza_cererea(self):
         try:
             lungime = int(self.headers.get("Content-Length") or 0)
         except ValueError:
@@ -62,19 +78,37 @@ class Handler(SimpleHTTPRequestHandler):
         if lungime < 0 or lungime > 20_000:
             return self.trimite_json({"ok": False, "eroare": {"rand": 1, "mesaj": "Codul este prea lung."}}, 413)
         try:
-            cod = json.loads(self.rfile.read(lungime) or b"{}").get("cod", "")
-        except (ValueError, AttributeError):
+            cerere = json.loads(self.rfile.read(lungime) or b"{}")
+        except ValueError:
+            cerere = None
+        cod = cerere.get("cod", "") if isinstance(cerere, dict) else None
+        if not isinstance(cod, str):
             return self.trimite_json({"ok": False, "eroare": {"rand": 1, "mesaj": "Cerere invalidă."}}, 400)
-        return self.trimite_json(ruleaza(str(cod)))
+        return self.trimite_json(ruleaza(cod))
+
+    def trimite_eroare_interna(self):
+        traceback.print_exc()
+        mesaj = "Ceva n-a mers pe server. Încearcă din nou sau cheamă mentorul."
+        return self.trimite_json({"ok": False, "eroare": {"rand": 1, "mesaj": mesaj}}, 500)
+
+    def list_directory(self, cale):
+        self.send_error(404)
+        return None
 
     def end_headers(self):
-        if not self.path.startswith("/api/"):
+        if not getattr(self, "path", "").startswith("/api/"):
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
-    def log_message(self, fmt, *args):
-        if "/api/ruleaza" in (args[0] if args else ""):
-            sys.stderr.write(f"{self.address_string()}  rulare\n")
+    def log_message(self, format_mesaj, *argumente):
+        if not argumente or not isinstance(argumente[0], str):
+            return
+        if "/api/ruleaza" in argumente[0] and sys.stderr is not None:
+            try:
+                sys.stderr.write(f"{self.address_string()}  rulare\n")
+            except (OSError, ValueError):
+                # Un jurnal indisponibil nu trebuie să întrerupă răspunsul HTTP.
+                pass
 
 
 def adresa_locala():
@@ -87,6 +121,8 @@ def adresa_locala():
 
 
 if __name__ == "__main__":
+    # Unele console Windows nu pot afișa „ț”. Atunci punem „?” în loc, ca serverul să nu se oprească.
+    sys.stdout.reconfigure(errors="replace")
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print("Roboțelul este pornit.")
